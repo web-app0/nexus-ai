@@ -1,0 +1,2226 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>NexusAI — Personal Assistant All-in-One</title>
+  
+  <!-- PWA Manifest via Data URI -->
+  <link rel="manifest" href='data:application/manifest+json,{"name":"NexusAI Personal Assistant","short_name":"NexusAI","start_url":".","display":"standalone","background_color":"#0F172A","theme_color":"#4F46E5","icons":[{"src":"data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2224%22 fill=%22%234F46E5%22/><path d=%22M30 50 L45 65 L72 35%22 stroke=%22white%22 stroke-width=%228%22 fill=%22none%22 stroke-linecap=%22round%22/></svg>","sizes":"192x192","type":"image/svg+xml"}]}' />
+
+  <!-- Fonts: Plus Jakarta Sans & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            surface: {
+              light: '#F4F6F9',
+              cardLight: '#FFFFFF',
+              dark: '#0B1120',
+              cardDark: '#131C31',
+            },
+            brand: {
+              500: '#4F46E5',
+              600: '#4338CA',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  
+  <!-- Marked.js for Markdown Rendering in AI Chat -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+  <!-- PDF.js for Client-Side PDF Text Extraction -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+  <style>
+    /* Full-page override untuk Blogger / Hosting standar */
+    #nexus-app-root {
+      position: fixed;
+      inset: 0;
+      z-index: 999999;
+      overflow: hidden;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+
+    /* Custom Scrollbar yang lembut */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.6);
+    }
+
+    /* Glassmorphism halus */
+    .glass-panel {
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    /* Styling Markdown di dalam balon chat AI */
+    .prose-ai p { margin-bottom: 0.65rem; line-height: 1.6; }
+    .prose-ai p:last-child { margin-bottom: 0; }
+    .prose-ai ul, .prose-ai ol { margin-left: 1.25rem; margin-bottom: 0.65rem; list-style-type: disc; }
+    .prose-ai ol { list-style-type: decimal; }
+    .prose-ai code { font-family: 'JetBrains Mono', monospace; font-size: 0.85em; padding: 0.15rem 0.35rem; border-radius: 0.375rem; background: rgba(148,163,184,0.2); }
+    .prose-ai pre { background: #0F172A; color: #E2E8F0; padding: 0.85rem; border-radius: 0.75rem; overflow-x: auto; margin: 0.65rem 0; font-size: 0.85em; }
+    .prose-ai pre code { background: transparent; padding: 0; color: inherit; }
+    .prose-ai strong { font-weight: 600; }
+    .prose-ai a { color: #6366F1; text-decoration: underline; }
+
+    /* Animasi transisi halus */
+    .fade-in { animation: fadeIn 0.2s ease-out forwards; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-indigo-500 selection:text-white">
+
+<div id="nexus-app-root" class="bg-[#F4F6F9] dark:bg-[#0B1120] text-slate-800 dark:text-slate-100 flex flex-col">
+
+  <!-- BANNER MODE PREVIEW (Otomatis hilang 100% jika IS_PREVIEW = false) -->
+  <div id="preview-banner" class="hidden bg-amber-500/15 border-b border-amber-500/30 text-amber-800 dark:text-amber-300 px-4 py-1.5 text-xs flex items-center justify-between shrink-0 z-50">
+    <div class="flex items-center gap-2 font-medium">
+      <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+      <span>Mode Preview Aktif — Data disimpan sementara di memori browser. Ubah <code class="font-mono bg-amber-500/20 px-1 rounded">IS_PREVIEW = false</code> untuk koneksi 100% Supabase.</span>
+    </div>
+    <span class="hidden sm:inline font-mono text-[11px] opacity-80">v1.0 Production-Ready</span>
+  </div>
+
+  <!-- TOAST NOTIFICATION CONTAINER -->
+  <div id="toast-container" class="fixed top-4 right-4 z-[1000000] flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 1: HALAMAN LOGIN (HYBRID AUTHENTICATION)                         -->
+  <!-- ===================================================================== -->
+  <div id="auth-screen" class="flex-1 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="w-full max-w-md bg-white/85 dark:bg-[#131C31]/90 glass-panel border border-slate-200/80 dark:border-slate-800 rounded-3xl p-7 shadow-xl fade-in">
+      <div class="flex items-center justify-between mb-6">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-indigo-600 flex items-center justify-center text-white shadow-md shadow-indigo-600/20">
+            <i data-lucide="bot" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <h1 class="text-xl font-bold tracking-tight">NexusAI</h1>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Personal Assistant & WhatsApp Hub</p>
+          </div>
+        </div>
+        <button onclick="toggleTheme()" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition" title="Ganti Tema">
+          <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
+          <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+        </button>
+      </div>
+
+      <!-- Tab Switcher: Admin (Supabase Auth) vs User (Database Table) -->
+      <div class="grid grid-cols-2 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl mb-5 text-xs font-semibold">
+        <button id="tab-login-admin" onclick="switchLoginTab('admin')" class="py-2 rounded-lg bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-sm transition">
+          Admin (Supabase Auth)
+        </button>
+        <button id="tab-login-user" onclick="switchLoginTab('user')" class="py-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition">
+          User / Anggota
+        </button>
+      </div>
+
+      <!-- Form Login Admin -->
+      <form id="form-login-admin" onsubmit="handleAdminLogin(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">Email Admin</label>
+          <input type="email" id="admin-email" required placeholder="admin@domain.com" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">Password</label>
+          <input type="password" id="admin-password" required placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <button type="submit" id="btn-submit-admin" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-md shadow-indigo-600/20 transition flex items-center justify-center gap-2">
+          <span>Masuk sebagai Admin</span>
+          <i data-lucide="arrow-right" class="w-4 h-4"></i>
+        </button>
+      </form>
+
+      <!-- Form Login User (Tabel app_users) -->
+      <form id="form-login-user" onsubmit="handleUserLogin(event)" class="space-y-4 hidden">
+        <div>
+          <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">Username / ID Pengguna</label>
+          <input type="text" id="user-username" required placeholder="contoh: budi_santoso" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">Password</label>
+          <input type="password" id="user-password" required placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <button type="submit" id="btn-submit-user" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-md shadow-indigo-600/20 transition flex items-center justify-center gap-2">
+          <span>Masuk ke Workspace</span>
+          <i data-lucide="arrow-right" class="w-4 h-4"></i>
+        </button>
+      </form>
+
+      <!-- Quick Login (HANYA MUNCUL JIKA IS_PREVIEW = true) -->
+      <div id="preview-quick-login" class="hidden mt-6 pt-5 border-t border-slate-200 dark:border-slate-800">
+        <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 text-center mb-3">Akses Cepat Uji Coba (Preview Mode)</p>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button type="button" onclick="quickPreviewLogin('admin')" class="py-2 px-3 rounded-xl border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50/50 dark:bg-indigo-950/30 text-indigo-700 dark:text-indigo-300 text-xs font-semibold hover:bg-indigo-100 dark:hover:bg-indigo-900/40 transition">
+            Demo Admin
+          </button>
+          <button type="button" onclick="quickPreviewLogin('user')" class="py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 text-slate-700 dark:text-slate-300 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+            Demo User
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 2: MAIN DASHBOARD WORKSPACE (10 MODUL UTAMA)                     -->
+  <!-- ===================================================================== -->
+  <div id="dashboard-screen" class="hidden flex-1 flex overflow-hidden">
+    
+    <!-- FIXED LEFT SIDEBAR (Desktop & Tablet) -->
+    <aside class="hidden md:flex md:w-64 lg:w-72 flex-col bg-white/80 dark:bg-[#131C31]/80 glass-panel border-r border-slate-200/80 dark:border-slate-800 shrink-0">
+      <!-- Brand Header -->
+      <div class="h-16 px-5 flex items-center justify-between border-b border-slate-200/70 dark:border-slate-800/80">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-sm">
+            <i data-lucide="bot" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <span class="font-bold text-base tracking-tight block leading-none">NexusAI</span>
+            <span class="text-[11px] text-slate-400 font-medium">All-in-One Assistant</span>
+          </div>
+        </div>
+        <button onclick="toggleTheme()" class="p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Tema">
+          <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
+          <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+        </button>
+      </div>
+
+      <!-- Navigation List (10 Menu) -->
+      <nav class="flex-1 overflow-y-auto p-3 space-y-1" id="desktop-nav-list">
+        <!-- Di-render dinamis oleh JS -->
+      </nav>
+
+      <!-- User Profile Footer -->
+      <div class="p-3 border-t border-slate-200/70 dark:border-slate-800/80">
+        <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-100/80 dark:bg-slate-800/60">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-8 h-8 rounded-lg bg-indigo-600/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold text-xs shrink-0" id="sidebar-avatar">
+              AD
+            </div>
+            <div class="min-w-0">
+              <p class="text-xs font-semibold truncate" id="sidebar-username">Admin</p>
+              <p class="text-[10px] text-slate-500 dark:text-slate-400 uppercase tracking-wider" id="sidebar-role">ADMIN</p>
+            </div>
+          </div>
+          <button onclick="handleLogout()" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition" title="Keluar">
+            <i data-lucide="log-out" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT AREA -->
+    <main class="flex-1 flex flex-col min-w-0 overflow-hidden relative pb-16 md:pb-0">
+      
+      <!-- Top Mobile Header -->
+      <header class="md:hidden h-14 px-4 bg-white/85 dark:bg-[#131C31]/85 glass-panel border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white">
+            <i data-lucide="bot" class="w-4 h-4"></i>
+          </div>
+          <span class="font-bold text-sm" id="mobile-header-title">Overview</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button onclick="toggleTheme()" class="p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
+            <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
+            <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+          </button>
+          <button onclick="openMobileDrawer()" class="p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
+            <i data-lucide="grid" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- Dynamic Page Container -->
+      <div id="page-content" class="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">
+        <!-- Konten dari 10 modul akan dirender di sini -->
+      </div>
+
+    </main>
+
+    <!-- FLOATING BOTTOM NAVIGATION BAR (Mobile Only) -->
+    <nav class="md:hidden fixed bottom-2 left-2 right-2 h-14 bg-white/90 dark:bg-[#131C31]/95 glass-panel border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-lg flex items-center justify-around px-1 z-40">
+      <button onclick="navigateTo('overview')" data-mob-nav="overview" class="mob-nav-btn flex flex-col items-center justify-center py-1 px-2 rounded-xl text-indigo-600 dark:text-indigo-400">
+        <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+        <span class="text-[10px] font-medium mt-0.5">Home</span>
+      </button>
+      <button onclick="navigateTo('chat')" data-mob-nav="chat" class="mob-nav-btn flex flex-col items-center justify-center py-1 px-2 rounded-xl text-slate-500 dark:text-slate-400">
+        <i data-lucide="message-square" class="w-5 h-5"></i>
+        <span class="text-[10px] font-medium mt-0.5">AI Chat</span>
+      </button>
+      <button onclick="navigateTo('tasks')" data-mob-nav="tasks" class="mob-nav-btn flex flex-col items-center justify-center py-1 px-2 rounded-xl text-slate-500 dark:text-slate-400">
+        <i data-lucide="check-square" class="w-5 h-5"></i>
+        <span class="text-[10px] font-medium mt-0.5">Tugas</span>
+      </button>
+      <button onclick="navigateTo('reminders')" data-mob-nav="reminders" class="mob-nav-btn flex flex-col items-center justify-center py-1 px-2 rounded-xl text-slate-500 dark:text-slate-400">
+        <i data-lucide="bell" class="w-5 h-5"></i>
+        <span class="text-[10px] font-medium mt-0.5">Pengingat</span>
+      </button>
+      <button onclick="openMobileDrawer()" class="flex flex-col items-center justify-center py-1 px-2 rounded-xl text-slate-500 dark:text-slate-400">
+        <i data-lucide="menu" class="w-5 h-5"></i>
+        <span class="text-[10px] font-medium mt-0.5">Menu</span>
+      </button>
+    </nav>
+
+    <!-- MOBILE ALL-MENU DRAWER -->
+    <div id="mobile-drawer" class="hidden md:hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end">
+      <div class="w-full bg-white dark:bg-[#131C31] rounded-t-3xl p-5 border-t border-slate-200 dark:border-slate-800 max-h-[82vh] overflow-y-auto">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="font-bold text-base">Semua Menu Workspace</h3>
+          <button onclick="closeMobileDrawer()" class="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+        <div id="mobile-drawer-grid" class="grid grid-cols-3 gap-2.5 mb-5">
+          <!-- Di-render dinamis -->
+        </div>
+        <button onclick="handleLogout()" class="w-full py-2.5 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 font-semibold text-xs flex items-center justify-center gap-2">
+          <i data-lucide="log-out" class="w-4 h-4"></i>
+          <span>Keluar dari Akun</span>
+        </button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ===================================================================== -->
+<!-- APPLICATION LOGIC (ES MODULE + SUPABASE + OPENAI FUNCTION CALLING)    -->
+<!-- ===================================================================== -->
+<script type="module">
+  import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js/+esm';
+
+  // =========================================================================
+  // 1. SAKLAR DEPLOYMENT & KONFIGURASI SUPABASE
+  // =========================================================================
+  const IS_PREVIEW = false; // Ubah ke false saat deploy produksi agar 100% terhubung ke Supabase & mode preview hilang
+  const SUPABASE_URL = "https://mnfavurvejanudjtqxhm.supabase.co";
+  const SUPABASE_ANON_KEY = "sb_publishable_w8rRG7oBeX6i_nY5HhKQlg_CUBLSSYL";
+
+  // Inisialisasi Supabase Client jika mode produksi
+  const supabase = (!IS_PREVIEW && SUPABASE_URL.startsWith('http')) 
+    ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY) 
+    : null;
+
+  // Konfigurasi PDF.js worker
+  if (window.pdfjsLib) {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  }
+
+  // Registrasi Service Worker PWA 1 File via Blob
+  if ('serviceWorker' in navigator) {
+    const swCode = `
+      self.addEventListener('install', (e) => self.skipWaiting());
+      self.addEventListener('activate', (e) => self.clients.claim());
+      self.addEventListener('fetch', (e) => {});
+    `;
+    const blob = new Blob([swCode], { type: 'application/javascript' });
+    navigator.serviceWorker.register(URL.createObjectURL(blob)).catch(() => {});
+  }
+
+  // =========================================================================
+  // 2. STATE APLIKASI & DATA DUMMY MINIMALIS (HANYA UNTUK IS_PREVIEW = true)
+  // =========================================================================
+  const MENU_ITEMS = [
+    { id: 'overview', label: 'Overview', icon: 'layout-dashboard' },
+    { id: 'chat', label: 'AI Chat', icon: 'message-square' },
+    { id: 'tasks', label: 'Task Manager', icon: 'check-square' },
+    { id: 'calendar', label: 'Calendar', icon: 'calendar' },
+    { id: 'reminders', label: 'Reminder', icon: 'bell' },
+    { id: 'memory', label: 'AI Memory', icon: 'brain' },
+    { id: 'files', label: 'File Manager', icon: 'folder-open' },
+    { id: 'whatsapp', label: 'WhatsApp Hub', icon: 'smartphone' },
+    { id: 'ai-settings', label: 'AI Settings', icon: 'cpu' },
+    { id: 'general-settings', label: 'General Settings', icon: 'settings' }
+  ];
+
+  // State global
+  let appState = {
+    currentUser: null, // { id, name, email_or_username, role, whatsapp_number, timezone }
+    activePage: 'overview',
+    activeConversationId: null,
+    attachedFileContext: null, // { name, text }
+    isAiTyping: false,
+    calendarDate: new Date(),
+    
+    // Data Store (Akan diisi dari Supabase saat IS_PREVIEW = false, atau 1-2 item dummy saat IS_PREVIEW = true)
+    settings: {
+      openai_api_key: '',
+      ai_model: 'gpt-4o-mini',
+      system_prompt: 'Kamu adalah NexusAI, asisten pribadi cerdas yang ramah, terstruktur, dan membantu mengatur tugas, jadwal, riset, serta produktivitas pengguna.',
+      search_api_key: '',
+      wa_phone_number_id: '',
+      wa_access_token: '',
+      wa_verify_token: 'nexus_verify_token_2026',
+      wa_webhook_url: `${SUPABASE_URL}/functions/v1/whatsapp-webhook`
+    },
+    conversations: [],
+    messages: [],
+    tasks: [],
+    reminders: [],
+    memories: [],
+    files: [],
+    appUsers: [] // Untuk manajemen user tambahan oleh Admin
+  };
+
+  // Inisialisasi Data Dummy Minimalis (Maksimal 1-2 data per modul, HANYA saat IS_PREVIEW = true)
+  function initPreviewData() {
+    if (!IS_PREVIEW) return;
+    const now = new Date();
+    const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+
+    appState.conversations = [
+      { id: 'conv-1', title: 'Rangkuman Anatomi & Jadwal', source: 'whatsapp', updated_at: now.toISOString() }
+    ];
+    appState.messages = [
+      { id: 'msg-1', conversation_id: 'conv-1', role: 'user', content: 'Halo NexusAI, tolong ingatkan besok jam 07:00 pagi belajar anatomi sistem saraf.', created_at: now.toISOString() },
+      { id: 'msg-2', conversation_id: 'conv-1', role: 'assistant', content: 'Siap! Saya sudah mencatat tugas **Belajar Anatomi Sistem Saraf** dan menjadwalkan pengingat otomatis ke WhatsApp Anda besok pukul **07:00 WIB**.', created_at: now.toISOString() }
+    ];
+    appState.tasks = [
+      { id: 'task-1', title: 'Tugas Anatomi Sistem Saraf', description: 'Merangkum fungsi sistem saraf pusat dan tepi', category: 'Kuliah', priority: 'high', status: 'pending', deadline: tomorrow.toISOString(), created_at: now.toISOString() },
+      { id: 'task-2', title: 'Review Proposal Proyek AI', description: 'Finalisasi bab anggaran dan arsitektur', category: 'Pekerjaan', priority: 'medium', status: 'completed', deadline: now.toISOString(), created_at: now.toISOString() }
+    ];
+    appState.reminders = [
+      { id: 'rem-1', task_id: 'task-1', title: 'Belajar Anatomi Sistem Saraf', remind_at: tomorrow.toISOString(), repeat_type: 'none', is_sent: false }
+    ];
+    appState.memories = [
+      { id: 'mem-1', category: 'preference', content: 'Pengguna menyukai jawaban yang terstruktur menggunakan poin-poin ringkas dan bahasa Indonesia yang profesional.', created_at: now.toISOString() },
+      { id: 'mem-2', category: 'project', content: 'Sedang membangun proyek AI Personal Assistant terintegrasi WhatsApp dan Web App.', created_at: now.toISOString() }
+    ];
+    appState.files = [
+      { id: 'file-1', file_name: 'Modul_Sistem_Saraf_Manusia.pdf', file_type: 'application/pdf', file_url: '#', extracted_text: 'Sistem saraf pusat terdiri dari otak dan sumsum tulang belakang...', ai_summary: 'Dokumen membahas struktur anatomi sistem saraf pusat (otak & medula spinalis) serta mekanisme hantaran impuls saraf.', created_at: now.toISOString() }
+    ];
+    appState.appUsers = [
+      { id: 'usr-1', username: 'budi_user', full_name: 'Budi Santoso', whatsapp_number: '6281234567890', role: 'user', timezone: 'Asia/Jakarta' }
+    ];
+    appState.activeConversationId = 'conv-1';
+  }
+
+  // =========================================================================
+  // 3. UTILITAS UI, TEMA & TOAST
+  // =========================================================================
+  window.showToast = (message, type = 'info') => {
+    const container = document.getElementById('toast-container');
+    const toast = document.createElement('div');
+    const colors = {
+      success: 'bg-emerald-600 text-white',
+      error: 'bg-rose-600 text-white',
+      info: 'bg-slate-800 dark:bg-slate-700 text-white'
+    };
+    toast.className = `${colors[type] || colors.info} px-4 py-2.5 rounded-xl shadow-lg text-xs font-medium flex items-center gap-2 pointer-events-auto fade-in max-w-xs`;
+    toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
+    container.appendChild(toast);
+    setTimeout(() => {
+      toast.style.opacity = '0';
+      toast.style.transition = 'opacity 0.2s';
+      setTimeout(() => toast.remove(), 200);
+    }, 3200);
+  };
+
+  function escapeHtml(str) {
+    if (!str) return '';
+    return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  }
+
+  function formatDateTime(isoStr) {
+    if (!isoStr) return '-';
+    try {
+      const d = new Date(isoStr);
+      return d.toLocaleString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    } catch { return isoStr; }
+  }
+
+  window.toggleTheme = () => {
+    const html = document.documentElement;
+    html.classList.toggle('dark');
+    localStorage.setItem('nexus_theme', html.classList.contains('dark') ? 'dark' : 'light');
+  };
+
+  function initTheme() {
+    const saved = localStorage.getItem('nexus_theme');
+    if (saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+      document.documentElement.classList.add('dark');
+    }
+  }
+
+  // =========================================================================
+  // 4. SISTEM AUTENTIKASI HYBRID (SUPABASE AUTH + TABEL APP_USERS)
+  // =========================================================================
+  window.switchLoginTab = (tab) => {
+    const btnAdmin = document.getElementById('tab-login-admin');
+    const btnUser = document.getElementById('tab-login-user');
+    const formAdmin = document.getElementById('form-login-admin');
+    const formUser = document.getElementById('form-login-user');
+
+    if (tab === 'admin') {
+      btnAdmin.className = 'py-2 rounded-lg bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-sm transition';
+      btnUser.className = 'py-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition';
+      formAdmin.classList.remove('hidden');
+      formUser.classList.add('hidden');
+    } else {
+      btnUser.className = 'py-2 rounded-lg bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-sm transition';
+      btnAdmin.className = 'py-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition';
+      formUser.classList.remove('hidden');
+      formAdmin.classList.add('hidden');
+    }
+  };
+
+  // Login 1: Admin via Supabase Authentication
+  window.handleAdminLogin = async (e) => {
+    e.preventDefault();
+    const email = document.getElementById('admin-email').value.trim();
+    const password = document.getElementById('admin-password').value;
+
+    if (IS_PREVIEW) {
+      quickPreviewLogin('admin');
+      return;
+    }
+
+    try {
+      const btn = document.getElementById('btn-submit-admin');
+      btn.disabled = true;
+      btn.innerHTML = '<span>Memverifikasi...</span>';
+
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+
+      appState.currentUser = {
+        id: data.user.id,
+        name: data.user.email.split('@')[0],
+        email_or_username: data.user.email,
+        role: 'admin',
+        whatsapp_number: '',
+        timezone: 'Asia/Jakarta'
+      };
+      await loadProductionData();
+      enterDashboard();
+      showToast('Berhasil masuk sebagai Admin!', 'success');
+    } catch (err) {
+      showToast('Login Gagal: ' + (err.message || 'Periksa email & password'), 'error');
+    } finally {
+      const btn = document.getElementById('btn-submit-admin');
+      btn.disabled = false;
+      btn.innerHTML = '<span>Masuk sebagai Admin</span><i data-lucide="arrow-right" class="w-4 h-4"></i>';
+      lucide.createIcons();
+    }
+  };
+
+  // Login 2: User / Peserta via Query Tabel app_users
+  window.handleUserLogin = async (e) => {
+    e.preventDefault();
+    const username = document.getElementById('user-username').value.trim();
+    const password = document.getElementById('user-password').value;
+
+    if (IS_PREVIEW) {
+      quickPreviewLogin('user');
+      return;
+    }
+
+    try {
+      const btn = document.getElementById('btn-submit-user');
+      btn.disabled = true;
+      btn.innerHTML = '<span>Memeriksa akun...</span>';
+
+      const { data, error } = await supabase
+        .from('app_users')
+        .select('*')
+        .eq('username', username)
+        .eq('password_hash', password)
+        .single();
+
+      if (error || !data) throw new Error('Username atau password tidak ditemukan.');
+
+      appState.currentUser = {
+        id: data.id,
+        name: data.full_name || data.username,
+        email_or_username: data.username,
+        role: data.role || 'user',
+        whatsapp_number: data.whatsapp_number || '',
+        timezone: data.timezone || 'Asia/Jakarta'
+      };
+      localStorage.setItem('nexus_user_session', JSON.stringify(appState.currentUser));
+      await loadProductionData();
+      enterDashboard();
+      showToast(`Selamat datang, ${appState.currentUser.name}!`, 'success');
+    } catch (err) {
+      showToast('Login User Gagal: ' + err.message, 'error');
+    } finally {
+      const btn = document.getElementById('btn-submit-user');
+      btn.disabled = false;
+      btn.innerHTML = '<span>Masuk ke Workspace</span><i data-lucide="arrow-right" class="w-4 h-4"></i>';
+      lucide.createIcons();
+    }
+  };
+
+  // Quick Login (HANYA BERJALAN SAAT IS_PREVIEW = true)
+  window.quickPreviewLogin = (role) => {
+    if (!IS_PREVIEW) return;
+    initPreviewData();
+    appState.currentUser = role === 'admin'
+      ? { id: '00000000-0000-0000-0000-000000000001', name: 'Administrator', email_or_username: 'admin@nexusai.app', role: 'admin', whatsapp_number: '6281234567890', timezone: 'Asia/Jakarta' }
+      : { id: 'usr-1', name: 'Budi Santoso', email_or_username: 'budi_user', role: 'user', whatsapp_number: '6281234567890', timezone: 'Asia/Jakarta' };
+    enterDashboard();
+    showToast(`Masuk dalam Mode Preview (${role.toUpperCase()})`, 'info');
+  };
+
+  window.handleLogout = async () => {
+    if (!IS_PREVIEW && supabase) {
+      await supabase.auth.signOut().catch(() => {});
+      localStorage.removeItem('nexus_user_session');
+    }
+    appState.currentUser = null;
+    document.getElementById('dashboard-screen').classList.add('hidden');
+    document.getElementById('auth-screen').classList.remove('hidden');
+    showToast('Anda telah keluar dari sesi.', 'info');
+  };
+
+  // =========================================================================
+  // 5. DATA LAYER (SUPABASE REAL CRUD vs PREVIEW LOCAL STATE)
+  // =========================================================================
+  async function loadProductionData() {
+    if (IS_PREVIEW || !supabase || !appState.currentUser) return;
+    const uid = appState.currentUser.id;
+
+    try {
+      const [
+        { data: settingsData },
+        { data: convData },
+        { data: taskData },
+        { data: remData },
+        { data: memData },
+        { data: fileData },
+        { data: usersData }
+      ] = await Promise.all([
+        supabase.from('ai_settings').select('*').eq('user_id', uid).maybeSingle(),
+        supabase.from('conversations').select('*').eq('user_id', uid).order('updated_at', { ascending: false }),
+        supabase.from('tasks').select('*').eq('user_id', uid).order('created_at', { ascending: false }),
+        supabase.from('reminders').select('*').eq('user_id', uid).order('remind_at', { ascending: true }),
+        supabase.from('ai_memories').select('*').eq('user_id', uid).order('created_at', { ascending: false }),
+        supabase.from('ai_files').select('*').eq('user_id', uid).order('created_at', { ascending: false }),
+        supabase.from('app_users').select('*').order('created_at', { ascending: false })
+      ]);
+
+      if (settingsData) appState.settings = { ...appState.settings, ...settingsData };
+      appState.conversations = convData || [];
+      appState.tasks = taskData || [];
+      appState.reminders = remData || [];
+      appState.memories = memData || [];
+      appState.files = fileData || [];
+      appState.appUsers = usersData || [];
+
+      if (appState.conversations.length > 0) {
+        appState.activeConversationId = appState.conversations[0].id;
+        await loadMessagesForConversation(appState.activeConversationId);
+      } else {
+        appState.messages = [];
+      }
+    } catch (err) {
+      console.error('Error loading production data:', err);
+      showToast('Gagal memuat sebagian data dari Supabase.', 'error');
+    }
+  }
+
+  async function loadMessagesForConversation(convId) {
+    if (IS_PREVIEW) return;
+    const { data } = await supabase
+      .from('messages')
+      .select('*')
+      .eq('conversation_id', convId)
+      .order('created_at', { ascending: true });
+    appState.messages = data || [];
+  }
+
+  // Helper CRUD universal (Otomatis memilih Supabase vs Local State)
+  async function dbInsert(table, payload) {
+    if (IS_PREVIEW) {
+      const newItem = { id: `${table}-${Date.now()}`, created_at: new Date().toISOString(), ...payload };
+      if (table === 'tasks') appState.tasks.unshift(newItem);
+      if (table === 'reminders') appState.reminders.unshift(newItem);
+      if (table === 'ai_memories') appState.memories.unshift(newItem);
+      if (table === 'ai_files') appState.files.unshift(newItem);
+      if (table === 'conversations') appState.conversations.unshift(newItem);
+      if (table === 'messages') appState.messages.push(newItem);
+      if (table === 'app_users') appState.appUsers.unshift(newItem);
+      return newItem;
+    } else {
+      const { data, error } = await supabase.from(table).insert(payload).select().single();
+      if (error) throw error;
+      if (table === 'tasks') appState.tasks.unshift(data);
+      if (table === 'reminders') appState.reminders.unshift(data);
+      if (table === 'ai_memories') appState.memories.unshift(data);
+      if (table === 'ai_files') appState.files.unshift(data);
+      if (table === 'conversations') appState.conversations.unshift(data);
+      if (table === 'messages') appState.messages.push(data);
+      if (table === 'app_users') appState.appUsers.unshift(data);
+      return data;
+    }
+  }
+
+  async function dbUpdate(table, id, updates) {
+    if (IS_PREVIEW) {
+      const listMap = { tasks: appState.tasks, reminders: appState.reminders, ai_memories: appState.memories, app_users: appState.appUsers };
+      const list = listMap[table];
+      if (list) {
+        const idx = list.findIndex(i => i.id === id);
+        if (idx !== -1) list[idx] = { ...list[idx], ...updates };
+      }
+      return;
+    } else {
+      const { data, error } = await supabase.from(table).update(updates).eq('id', id).select().single();
+      if (error) throw error;
+      const listMap = { tasks: appState.tasks, reminders: appState.reminders, ai_memories: appState.memories, app_users: appState.appUsers };
+      const list = listMap[table];
+      if (list && data) {
+        const idx = list.findIndex(i => i.id === id);
+        if (idx !== -1) list[idx] = data;
+      }
+    }
+  }
+
+  async function dbDelete(table, id) {
+    if (IS_PREVIEW) {
+      if (table === 'tasks') appState.tasks = appState.tasks.filter(i => i.id !== id);
+      if (table === 'reminders') appState.reminders = appState.reminders.filter(i => i.id !== id);
+      if (table === 'ai_memories') appState.memories = appState.memories.filter(i => i.id !== id);
+      if (table === 'ai_files') appState.files = appState.files.filter(i => i.id !== id);
+      if (table === 'conversations') appState.conversations = appState.conversations.filter(i => i.id !== id);
+      if (table === 'app_users') appState.appUsers = appState.appUsers.filter(i => i.id !== id);
+      return;
+    } else {
+      const { error } = await supabase.from(table).delete().eq('id', id);
+      if (error) throw error;
+      if (table === 'tasks') appState.tasks = appState.tasks.filter(i => i.id !== id);
+      if (table === 'reminders') appState.reminders = appState.reminders.filter(i => i.id !== id);
+      if (table === 'ai_memories') appState.memories = appState.memories.filter(i => i.id !== id);
+      if (table === 'ai_files') appState.files = appState.files.filter(i => i.id !== id);
+      if (table === 'conversations') appState.conversations = appState.conversations.filter(i => i.id !== id);
+      if (table === 'app_users') appState.appUsers = appState.appUsers.filter(i => i.id !== id);
+    }
+  }
+
+  // =========================================================================
+  // 6. KECERDASAN AI (OPENAI API + TOOL CALLING / INTENT DETECTION)
+  // =========================================================================
+  const AI_TOOLS = [
+    {
+      type: "function",
+      function: {
+        name: "create_task_and_reminder",
+        description: "Membuat tugas baru dan/atau menjadwalkan pengingat otomatis jika pengguna menyebutkan tugas, deadline, atau minta diingatkan.",
+        parameters: {
+          type: "object",
+          properties: {
+            title: { type: "string", description: "Judul tugas atau pengingat" },
+            description: { type: "string", description: "Detail tambahan tugas" },
+            category: { type: "string", description: "Kategori seperti Kuliah, Pekerjaan, Pribadi, Tagihan" },
+            priority: { type: "string", enum: ["low", "medium", "high"] },
+            deadline_iso: { type: "string", description: "Waktu deadline dalam format ISO 8601 jika ada" },
+            remind_at_iso: { type: "string", description: "Waktu pengingat dalam format ISO 8601 jika pengguna minta diingatkan" },
+            repeat_type: { type: "string", enum: ["none", "daily", "weekly", "monthly"] }
+          },
+          required: ["title"]
+        }
+      }
+    },
+    {
+      type: "function",
+      function: {
+        name: "complete_task",
+        description: "Menandai tugas tertentu sebagai selesai berdasarkan nama tugasnya.",
+        parameters: {
+          type: "object",
+          properties: {
+            task_keyword: { type: "string", description: "Kata kunci nama tugas yang sudah selesai" }
+          },
+          required: ["task_keyword"]
+        }
+      }
+    },
+    {
+      type: "function",
+      function: {
+        name: "list_tasks",
+        description: "Mengambil daftar tugas pengguna saat ini dari database.",
+        parameters: {
+          type: "object",
+          properties: {
+            status_filter: { type: "string", enum: ["all", "pending", "completed"] }
+          }
+        }
+      }
+    },
+    {
+      type: "function",
+      function: {
+        name: "save_memory",
+        description: "Menyimpan informasi penting jangka panjang tentang pengguna, preferensi, atau proyek yang sedang dikerjakan.",
+        parameters: {
+          type: "object",
+          properties: {
+            category: { type: "string", enum: ["preference", "project", "personal", "fact"] },
+            content: { type: "string", description: "Informasi ringkas yang perlu diingat" }
+          },
+          required: ["category", "content"]
+        }
+      }
+    },
+    {
+      type: "function",
+      function: {
+        name: "search_internet",
+        description: "Mencari informasi terbaru, berita terkini, jurnal, atau fakta real-time dari internet.",
+        parameters: {
+          type: "object",
+          properties: {
+            query: { type: "string", description: "Kata kunci pencarian internet" }
+          },
+          required: ["query"]
+        }
+      }
+    }
+  ];
+
+  // Eksekutor Fungsi AI
+  async function executeAiToolCall(toolName, args) {
+    const uid = appState.currentUser.id;
+    try {
+      if (toolName === 'create_task_and_reminder') {
+        const task = await dbInsert('tasks', {
+          user_id: uid,
+          title: args.title,
+          description: args.description || '',
+          category: args.category || 'Umum',
+          priority: args.priority || 'medium',
+          status: 'pending',
+          deadline: args.deadline_iso || null
+        });
+        let reminderInfo = '';
+        if (args.remind_at_iso) {
+          await dbInsert('reminders', {
+            user_id: uid,
+            task_id: task.id,
+            title: args.title,
+            remind_at: args.remind_at_iso,
+            repeat_type: args.repeat_type || 'none',
+            is_sent: false
+          });
+          reminderInfo = ` Pengingat dijadwalkan pada ${formatDateTime(args.remind_at_iso)}.`;
+        }
+        return JSON.stringify({ status: 'success', message: `Tugas "${args.title}" berhasil disimpan.${reminderInfo}` });
+      }
+
+      if (toolName === 'complete_task') {
+        const kw = (args.task_keyword || '').toLowerCase();
+        const found = appState.tasks.find(t => t.title.toLowerCase().includes(kw) && t.status !== 'completed');
+        if (!found) return JSON.stringify({ status: 'not_found', message: `Tugas dengan kata kunci "${args.task_keyword}" tidak ditemukan.` });
+        await dbUpdate('tasks', found.id, { status: 'completed' });
+        return JSON.stringify({ status: 'success', message: `Tugas "${found.title}" telah ditandai SELESAI.` });
+      }
+
+      if (toolName === 'list_tasks') {
+        const filter = args.status_filter || 'all';
+        const filtered = filter === 'all' ? appState.tasks : appState.tasks.filter(t => t.status === filter);
+        return JSON.stringify({ status: 'success', total: filtered.length, tasks: filtered.map(t => ({ title: t.title, status: t.status, priority: t.priority, deadline: t.deadline })) });
+      }
+
+      if (toolName === 'save_memory') {
+        await dbInsert('ai_memories', {
+          user_id: uid,
+          category: args.category || 'fact',
+          content: args.content
+        });
+        return JSON.stringify({ status: 'success', message: `Memori berhasil disimpan: "${args.content}"` });
+      }
+
+      if (toolName === 'search_internet') {
+        // Jika pengguna mengisi Tavily/Serper Search API Key, panggil API sungguhan
+        if (appState.settings.search_api_key && appState.settings.search_api_key.startsWith('tvly-')) {
+          const res = await fetch('https://api.tavily.com/search', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ api_key: appState.settings.search_api_key, query: args.query, search_depth: 'basic', max_results: 4 })
+          });
+          const data = await res.json();
+          return JSON.stringify({ status: 'success', results: data.results || [] });
+        }
+        return JSON.stringify({ status: 'info', message: 'Search API Key (Tavily) belum dikonfigurasi di AI Settings. Gunakan pengetahuan internal yang tersedia dan informasikan pengguna untuk mengisi Tavily API Key agar bisa mencari berita real-time.' });
+      }
+
+      return JSON.stringify({ status: 'error', message: 'Tool tidak dikenali.' });
+    } catch (err) {
+      return JSON.stringify({ status: 'error', message: err.message });
+    }
+  }
+
+  // Pengiriman Pesan ke OpenAI API
+  async function processAiConversation(userText) {
+    const apiKey = appState.settings.openai_api_key;
+    const uid = appState.currentUser.id;
+
+    // Pastikan ada conversation aktif
+    if (!appState.activeConversationId) {
+      const newConv = await dbInsert('conversations', {
+        user_id: uid,
+        title: userText.slice(0, 36) + (userText.length > 36 ? '...' : ''),
+        source: 'web',
+        updated_at: new Date().toISOString()
+      });
+      appState.activeConversationId = newConv.id;
+    }
+
+    // Gabungkan konteks file jika ada lampiran
+    let fullUserPrompt = userText;
+    if (appState.attachedFileContext) {
+      fullUserPrompt = `[Lampiran Dokumen: ${appState.attachedFileContext.name}]\nIsi Dokumen:\n${appState.attachedFileContext.text.slice(0, 8000)}\n\nPertanyaan/Perintah Pengguna:\n${userText}`;
+      appState.attachedFileContext = null;
+    }
+
+    // Simpan pesan user ke DB/State
+    await dbInsert('messages', {
+      conversation_id: appState.activeConversationId,
+      role: 'user',
+      content: userText
+    });
+
+    appState.isAiTyping = true;
+    renderCurrentPage();
+
+    try {
+      // Jika API Key belum diisi, berikan panduan ramah (bukan respons palsu)
+      if (!apiKey || !apiKey.startsWith('sk-')) {
+        const reply = "⚠️ **OpenAI API Key belum dikonfigurasi.**\n\nSilakan buka menu **AI Settings** di sidebar dan masukkan `OpenAI API Key` (dimulai dengan `sk-...`) agar saya dapat memproses percakapan cerdas, memahami bahasa natural, dan menjalankan *Function Calling* secara otomatis.";
+        await dbInsert('messages', { conversation_id: appState.activeConversationId, role: 'assistant', content: reply });
+        return;
+      }
+
+      // Susun memori jangka panjang ke dalam System Prompt
+      const memoryContext = appState.memories.length > 0
+        ? `\n\n[MEMORI JANGKA PANJANG PENGGUNA]:\n` + appState.memories.map(m => `- (${m.category}) ${m.content}`).join('\n')
+        : '';
+      const timeContext = `\n[WAKTU SAAT INI]: ${new Date().toISOString()} (Zona Waktu: ${appState.currentUser.timezone || 'Asia/Jakarta'}).`;
+
+      const historyMsgs = appState.messages
+        .filter(m => m.conversation_id === appState.activeConversationId)
+        .slice(-12)
+        .map(m => ({ role: m.role === 'tool' ? 'assistant' : m.role, content: m.content }));
+
+      // Ganti pesan terakhir dengan fullUserPrompt (yang menyertakan teks file jika ada)
+      if (historyMsgs.length > 0) historyMsgs[historyMsgs.length - 1].content = fullUserPrompt;
+
+      const apiMessages = [
+        { role: 'system', content: appState.settings.system_prompt + timeContext + memoryContext },
+        ...historyMsgs
+      ];
+
+      // Panggilan Pertama ke OpenAI Chat Completions
+      const response = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${apiKey}`
+        },
+        body: JSON.stringify({
+          model: appState.settings.ai_model || 'gpt-4o-mini',
+          messages: apiMessages,
+          tools: AI_TOOLS,
+          tool_choice: 'auto',
+          temperature: 0.7
+        })
+      });
+
+      const data = await response.json();
+      if (data.error) throw new Error(data.error.message);
+
+      const choice = data.choices[0].message;
+
+      // Cek apakah AI memanggil Tool / Function Calling
+      if (choice.tool_calls && choice.tool_calls.length > 0) {
+        apiMessages.push(choice);
+        for (const toolCall of choice.tool_calls) {
+          const args = JSON.parse(toolCall.function.arguments || '{}');
+          const toolResult = await executeAiToolCall(toolCall.function.name, args);
+          apiMessages.push({
+            role: 'tool',
+            tool_call_id: toolCall.id,
+            content: toolResult
+          });
+        }
+
+        // Panggilan Kedua untuk merangkum hasil eksekusi tool menjadi jawaban natural
+        const followUp = await fetch('https://api.openai.com/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${apiKey}`
+          },
+          body: JSON.stringify({
+            model: appState.settings.ai_model || 'gpt-4o-mini',
+            messages: apiMessages
+          })
+        });
+        const followUpData = await followUp.json();
+        const finalReply = followUpData.choices?.[0]?.message?.content || 'Perintah berhasil dijalankan.';
+        await dbInsert('messages', { conversation_id: appState.activeConversationId, role: 'assistant', content: finalReply });
+      } else {
+        await dbInsert('messages', { conversation_id: appState.activeConversationId, role: 'assistant', content: choice.content });
+      }
+
+    } catch (err) {
+      await dbInsert('messages', {
+        conversation_id: appState.activeConversationId,
+        role: 'assistant',
+        content: `❌ **Terjadi Kesalahan API:** ${err.message}`
+      });
+    } finally {
+      appState.isAiTyping = false;
+      renderCurrentPage();
+    }
+  }
+
+  // =========================================================================
+  // 7. NAVIGASI & RENDERING 10 MODUL DASHBOARD
+  // =========================================================================
+  function enterDashboard() {
+    document.getElementById('auth-screen').classList.add('hidden');
+    document.getElementById('dashboard-screen').classList.remove('hidden');
+
+    // Update info profil sidebar
+    const u = appState.currentUser;
+    document.getElementById('sidebar-username').textContent = u.name;
+    document.getElementById('sidebar-role').textContent = u.role.toUpperCase();
+    document.getElementById('sidebar-avatar').textContent = u.name.slice(0, 2).toUpperCase();
+
+    renderNavigation();
+    navigateTo(appState.activePage || 'overview');
+  }
+
+  function renderNavigation() {
+    const desktopNav = document.getElementById('desktop-nav-list');
+    const mobileGrid = document.getElementById('mobile-drawer-grid');
+
+    desktopNav.innerHTML = MENU_ITEMS.map(item => {
+      const active = appState.activePage === item.id;
+      return `
+        <button onclick="navigateTo('${item.id}')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${
+          active 
+            ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-600/20' 
+            : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-slate-100'
+        }">
+          <i data-lucide="${item.icon}" class="w-4 h-4 shrink-0"></i>
+          <span class="truncate">${item.label}</span>
+        </button>
+      `;
+    }).join('');
+
+    mobileGrid.innerHTML = MENU_ITEMS.map(item => {
+      const active = appState.activePage === item.id;
+      return `
+        <button onclick="navigateTo('${item.id}'); closeMobileDrawer();" class="flex flex-col items-center justify-center p-3 rounded-2xl border text-center transition ${
+          active 
+            ? 'bg-indigo-600 text-white border-indigo-600' 
+            : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200/70 dark:border-slate-700/70 text-slate-700 dark:text-slate-300'
+        }">
+          <i data-lucide="${item.icon}" class="w-5 h-5 mb-1.5"></i>
+          <span class="text-[11px] font-medium leading-tight">${item.label}</span>
+        </button>
+      `;
+    }).join('');
+
+    // Highlight mobile bottom nav
+    document.querySelectorAll('.mob-nav-btn').forEach(btn => {
+      const isMatch = btn.getAttribute('data-mob-nav') === appState.activePage;
+      btn.className = `mob-nav-btn flex flex-col items-center justify-center py-1 px-2 rounded-xl transition ${
+        isMatch ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-500 dark:text-slate-400'
+      }`;
+    });
+
+    const currentMenu = MENU_ITEMS.find(m => m.id === appState.activePage);
+    if (currentMenu) document.getElementById('mobile-header-title').textContent = currentMenu.label;
+
+    lucide.createIcons();
+  }
+
+  window.navigateTo = (pageId) => {
+    appState.activePage = pageId;
+    renderNavigation();
+    renderCurrentPage();
+  };
+
+  window.openMobileDrawer = () => document.getElementById('mobile-drawer').classList.remove('hidden');
+  window.closeMobileDrawer = () => document.getElementById('mobile-drawer').classList.add('hidden');
+
+  function renderCurrentPage() {
+    const container = document.getElementById('page-content');
+    const page = appState.activePage;
+
+    if (page === 'overview') container.innerHTML = renderOverviewPage();
+    else if (page === 'chat') container.innerHTML = renderChatPage();
+    else if (page === 'tasks') container.innerHTML = renderTasksPage();
+    else if (page === 'calendar') container.innerHTML = renderCalendarPage();
+    else if (page === 'reminders') container.innerHTML = renderRemindersPage();
+    else if (page === 'memory') container.innerHTML = renderMemoryPage();
+    else if (page === 'files') container.innerHTML = renderFilesPage();
+    else if (page === 'whatsapp') container.innerHTML = renderWhatsappPage();
+    else if (page === 'ai-settings') container.innerHTML = renderAiSettingsPage();
+    else if (page === 'general-settings') container.innerHTML = renderGeneralSettingsPage();
+
+    lucide.createIcons();
+
+    // Auto scroll chat ke bawah
+    if (page === 'chat') {
+      const chatScroll = document.getElementById('chat-messages-scroll');
+      if (chatScroll) chatScroll.scrollTop = chatScroll.scrollHeight;
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // MODUL 1: OVERVIEW
+  // -------------------------------------------------------------------------
+  function renderOverviewPage() {
+    const totalTasks = appState.tasks.length;
+    const completedTasks = appState.tasks.filter(t => t.status === 'completed').length;
+    const pendingTasks = totalTasks - completedTasks;
+    const activeReminders = appState.reminders.filter(r => !r.is_sent).length;
+    const isWaConnected = Boolean(appState.settings.wa_phone_number_id && appState.settings.wa_access_token);
+    const isAiReady = Boolean(appState.settings.openai_api_key && appState.settings.openai_api_key.startsWith('sk-'));
+
+    return `
+      <div class="max-w-6xl mx-auto space-y-6 fade-in">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-2xl font-bold tracking-tight">Halo, ${escapeHtml(appState.currentUser.name)} 👋</h2>
+            <p class="text-sm text-slate-500 dark:text-slate-400">Pusat kendali AI Personal Assistant & integrasi WhatsApp Anda.</p>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <button onclick="navigateTo('chat')" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm flex items-center gap-2 transition">
+              <i data-lucide="sparkles" class="w-4 h-4"></i>
+              <span>Mulai Chat AI</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 4 Kartu Statistik Minimalis -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white dark:bg-[#131C31] border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-xs">
+            <div class="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-2">
+              <span class="text-xs font-medium">Total Percakapan</span>
+              <i data-lucide="message-circle" class="w-4 h-4 text-indigo-500"></i>
+            </div>
+            <p class="text-2xl font-bold">${appState.conversations.length}</p>
+            <p class="text-[11px] text-slate-400 mt-1">Web & WhatsApp Sinkron</p>
+          </div>
+
+          <div class="bg-white dark:bg-[#131C31] border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-xs">
+            <div class="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-2">
+              <span class="text-xs font-medium">Tugas Belum Selesai</span>
+              <i data-lucide="clock" class="w-4 h-4 text-amber-500"></i>
+            </div>
+            <p class="text-2xl font-bold">${pendingTasks}</p>
+            <p class="text-[11px] text-slate-400 mt-1">Dari total ${totalTasks} tugas</p>
+          </div>
+
+          <div class="bg-white dark:bg-[#131C31] border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-xs">
+            <div class="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-2">
+              <span class="text-xs font-medium">Tugas Selesai</span>
+              <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-500"></i>
+            </div>
+            <p class="text-2xl font-bold">${completedTasks}</p>
+            <p class="text-[11px] text-slate-400 mt-1">Produktivitas terjaga</p>
+          </div>
+
+          <div class="bg-white dark:bg-[#131C31] border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-xs">
+            <div class="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-2">
+              <span class="text-xs font-medium">Pengingat Aktif</span>
+              <i data-lucide="bell-ring" class="w-4 h-4 text-rose-500"></i>
+            </div>
+            <p class="text-2xl font-bold">${activeReminders}</p>
+            <p class="text-[11px] text-slate-400 mt-1">Auto-kirim ke WhatsApp</p>
+          </div>
+        </div>
+
+        <!-- Status Sistem & Tugas Terdekat -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- Status Integrasi -->
+          <div class="bg-white dark:bg-[#131C31] border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 space-y-4">
+            <h3 class="font-bold text-sm">Status Konektivitas Sistem</h3>
+            <div class="space-y-3">
+              <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50">
+                <div class="flex items-center gap-2.5">
+                  <i data-lucide="cpu" class="w-4 h-4 text-indigo-500"></i>
+                  <div>
+                    <p class="text-xs font-semibold">OpenAI Engine (${escapeHtml(appState.settings.ai_model)})</p>
+                    <p class="text-[11px] text-slate-400">${isAiReady ? 'API Key Terpasang' : 'Perlu Konfigurasi API Key'}</p>
+                  </div>
+                </div>
+                <span class="w-2.5 h-2.5 rounded-full ${isAiReady ? 'bg-emerald-500' : 'bg-amber-500'}"></span>
+              </div>
+
+              <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50">
+                <div class="flex items-center gap-2.5">
+                  <i data-lucide="smartphone" class="w-4 h-4 text-emerald-500"></i>
+                  <div>
+                    <p class="text-xs font-semibold">WhatsApp Business Cloud</p>
+                    <p class="text-[11px] text-slate-400">${isWaConnected ? 'Webhook & Token Siap' : 'Menunggu Token Meta'}</p>
+                  </div>
+                </div>
+                <span class="w-2.5 h-2.5 rounded-full ${isWaConnected ? 'bg-emerald-500' : 'bg-slate-400'}"></span>
+              </div>
+
+              <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50">
+                <div class="flex items-center gap-2.5">
+                  <i data-lucide="database" class="w-4 h-4 text-sky-500"></i>
+                  <div>
+                    <p class="text-xs font-semibold">Database & Memori AI</p>
+                    <p class="text-[11px] text-slate-400">${appState.memories.length} fakta tersimpan</p>
+                  </div>
+                </div>
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Daftar Tugas Prioritas -->
+          <div class="lg:col-span-2 bg-white dark:bg-[#131C31] border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="font-bold text-sm">Tugas & Jadwal Mendatang</h3>
+              <button onclick="navigateTo('tasks')" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">Lihat Semua</button>
+            </div>
+            ${appState.tasks.length === 0 ? `
+              <div class="text-center py-8 text-slate-400 text-xs">
+                Belum ada tugas. Coba ketik di AI Chat: <em>"Ingatkan saya rapat proyek besok jam 9 pagi"</em>.
+              </div>
+            ` : `
+              <div class="space-y-2.5">
+                ${appState.tasks.slice(0, 4).map(t => `
+                  <div class="flex items-center justify-between p-3 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40">
+                    <div class="flex items-center gap-3 min-w-0">
+                      <button onclick="toggleTaskStatus('${t.id}')" class="w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ${t.status === 'completed' ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-300 dark:border-slate-600'}">
+                        ${t.status === 'completed' ? '<i data-lucide="check" class="w-3.5 h-3.5"></i>' : ''}
+                      </button>
+                      <div class="min-w-0">
+                        <p class="text-xs font-semibold truncate ${t.status === 'completed' ? 'line-through text-slate-400' : ''}">${escapeHtml(t.title)}</p>
+                        <p class="text-[11px] text-slate-400">${escapeHtml(t.category)} • Deadline: ${formatDateTime(t.deadline)}</p>
+                      </div>
+                    </div>
+                    <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase ${
+                      t.priority === 'high' ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400' : 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400'
+                    }">${t.priority}</span>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  // -------------------------------------------------------------------------
+  // MODUL 2: AI CHAT ASSISTANT (CHATGPT STYLE + TOOL CALLING + FILE UPLOAD)
+  // -------------------------------------------------------------------------
+  function renderChatPage() {
+    const activeMsgs = appState.messages.filter(m => m.conversation_id === appState.activeConversationId);
+
+    return `
+      <div class="h-full max-w-6xl mx-auto flex gap-4 fade-in">
+        <!-- Sidebar Riwayat Chat (Desktop) -->
+        <div class="hidden lg:flex w-64 flex-col bg-white dark:bg-[#131C31] border border-slate-200/80 dark:border-slate-800 rounded-2xl p-3 shrink-0">
+          <button onclick="startNewConversation()" class="w-full py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center justify-center gap-2 mb-3 transition">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>Percakapan Baru</span>
+          </button>
+          <div class="flex-1 overflow-y-auto space-y-1">
+            ${appState.conversations.length === 0 ? '<p class="text-xs text-slate-400 text-center py-6">Belum ada riwayat</p>' : appState.conversations.map(c => `
+              <div class="group flex items-center justify-between px-3 py-2 rounded-xl text-xs cursor-pointer transition ${
+                c.id === appState.activeConversationId ? 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 font-semibold' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60'
+              }" onclick="selectConversation('${c.id}')">
+                <div class="flex items-center gap-2 truncate">
+                  <i data-lucide="${c.source === 'whatsapp' ? 'smartphone' : 'message-square'}" class="w-3.5 h-3.5 shrink-0"></i>
+                  <span class="truncate">${escapeHtml(c.title)}</span>
+                </div>
+                <button onclick="event.stopPropagation(); deleteConversation('${c.id}')" class="opacity-0 group-hover:opacity-100 text-slate-400 hover:text-rose-500 p-1">
+                  <i data-lucide="trash-2" class="w-3 h-3"></i>
+                </button>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+
+        <!-- Area Chat Utama -->
+        <div class="flex-1 flex flex-col bg-white dark:bg-[#131C31] border border-slate-200/80 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
+          <!-- Header Chat -->
+          <div class="h-13 px-4 py-3 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between shrink-0">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-xl bg-indigo-600/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                <i data-lucide="sparkles" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <h3 class="text-xs font-bold">NexusAI Assistant (${escapeHtml(appState.settings.ai_model)})</h3>
+                <p class="text-[11px] text-slate-400">Mendukung Intent Detection, Manajemen Tugas, Memori & Dokumen</p>
+              </div>
+            </div>
+            <button onclick="startNewConversation()" class="lg:hidden p-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-semibold" title="Chat Baru">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <!-- Daftar Pesan -->
+          <div id="chat-messages-scroll" class="flex-1 overflow-y-auto p-4 md:p-6 space-y-4">
+            ${activeMsgs.length === 0 ? `
+              <div class="h-full flex flex-col items-center justify-center text-center max-w-md mx-auto py-8">
+                <div class="w-12 h-12 rounded-2xl bg-indigo-600/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-3">
+                  <i data-lucide="bot" class="w-6 h-6"></i>
+                </div>
+                <h4 class="font-bold text-base mb-1">Apa yang bisa saya bantu hari ini?</h4>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mb-5">Saya bisa menjawab pertanyaan, merangkum dokumen, mencari info internet, serta membuat jadwal & pengingat WhatsApp otomatis.</p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full text-left">
+                  <button onclick="sendQuickPrompt('Buatkan rangkuman materi sistem saraf manusia secara terstruktur.')" class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-indigo-500 text-xs transition">
+                    <span class="font-semibold block text-indigo-600 dark:text-indigo-400 mb-0.5">📚 Rangkum Materi</span>
+                    <span class="text-slate-500 text-[11px]">Jelaskan sistem saraf manusia</span>
+                  </button>
+                  <button onclick="sendQuickPrompt('Besok ingatkan saya mengerjakan tugas anatomi jam 10 pagi.')" class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-indigo-500 text-xs transition">
+                    <span class="font-semibold block text-emerald-600 dark:text-emerald-400 mb-0.5">⏰ Buat Pengingat</span>
+                    <span class="text-slate-500 text-[11px]">Jadwalkan tugas besok jam 10</span>
+                  </button>
+                </div>
+              </div>
+            ` : activeMsgs.map(m => {
+              const isUser = m.role === 'user';
+              const renderedHtml = isUser ? escapeHtml(m.content).replace(/\n/g, '<br>') : (window.marked ? marked.parse(m.content) : escapeHtml(m.content));
+              return `
+                <div class="flex ${isUser ? 'justify-end' : 'justify-start'}">
+                  <div class="max-w-[85%] md:max-w-[75%] rounded-2xl px-4 py-3 text-xs md:text-sm ${
+                    isUser 
+                      ? 'bg-indigo-600 text-white rounded-br-sm' 
+                      : 'bg-slate-100 dark:bg-slate-800/90 text-slate-800 dark:text-slate-100 rounded-bl-sm prose-ai'
+                  }">
+                    ${renderedHtml}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+
+            ${appState.isAiTyping ? `
+              <div class="flex justify-start">
+                <div class="bg-slate-100 dark:bg-slate-800 rounded-2xl px-4 py-3 text-xs text-slate-500 flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-indigo-500 animate-bounce"></span>
+                  <span class="w-2 h-2 rounded-full bg-indigo-500 animate-bounce" style="animation-delay: 0.15s"></span>
+                  <span class="w-2 h-2 rounded-full bg-indigo-500 animate-bounce" style="animation-delay: 0.3s"></span>
+                  <span>NexusAI sedang berpikir...</span>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+
+          <!-- Lampiran File Preview Bar -->
+          ${appState.attachedFileContext ? `
+            <div class="px-4 py-2 bg-indigo-50 dark:bg-indigo-950/50 border-t border-indigo-200 dark:border-indigo-900 flex items-center justify-between text-xs">
+              <div class="flex items-center gap-2 text-indigo-700 dark:text-indigo-300 font-medium truncate">
+                <i data-lucide="file-text" class="w-4 h-4 shrink-0"></i>
+                <span class="truncate">Siap dianalisis: ${escapeHtml(appState.attachedFileContext.name)}</span>
+              </div>
+              <button onclick="removeChatAttachment()" class="text-slate-400 hover:text-rose-500 p-1">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+            </div>
+          ` : ''}
+
+          <!-- Kolom Input Pesan -->
+          <form onsubmit="handleChatSubmit(event)" class="p-3 border-t border-slate-200/80 dark:border-slate-800 flex items-center gap-2 bg-slate-50/50 dark:bg-slate-900/40">
+            <label class="p-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-indigo-600 cursor-pointer transition shrink-0" title="Upload PDF/TXT untuk dibaca AI">
+              <i data-lucide="paperclip" class="w-4 h-4"></i>
+              <input type="file" accept=".pdf,.txt,.md,.csv,.json" onchange="handleChatFileAttach(event)" class="hidden" />
+            </label>
+            <input type="text" id="chat-input-box" placeholder="Tulis pesan, tanya sesuatu, atau beri perintah tugas..." autocomplete="off" class="flex-1 px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs md:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <button type="submit" ${appState.isAiTyping ? 'disabled' : ''} class="p-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-semibold text-xs flex items-center gap-1.5 transition shrink-0">
+              <span>Kirim</span>
+              <i data-lucide="send" class="w-3.5 h-3.5"></i>
+            </button>
+          </form>
+        </div>
+      </div>
+    `;
+  }
+
+  window.startNewConversation = () => {
+    appState.activeConversationId = null;
+    renderCurrentPage();
+  };
+
+  window.selectConversation = async (convId) => {
+    appState.activeConversationId = convId;
+    await loadMessagesForConversation(convId);
+    renderCurrentPage();
+  };
+
+  window.deleteConversation = async (convId) => {
+    await dbDelete('conversations', convId);
+    if (appState.activeConversationId === convId) {
+      appState.activeConversationId = appState.conversations[0]?.id || null;
+    }
+    renderCurrentPage();
+    showToast('Riwayat percakapan dihapus.', 'info');
+  };
+
+  window.sendQuickPrompt = (text) => {
+    processAiConversation(text);
+  };
+
+  window.handleChatSubmit = (e) => {
+    e.preventDefault();
+    const input = document.getElementById('chat-input-box');
+    const text = input.value.trim();
+    if (!text || appState.isAiTyping) return;
+    input.value = '';
+    processAiConversation(text);
+  };
+
+  window.handleChatFileAttach = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      const extractedText = await extractTextFromFile(file);
+      appState.attachedFileContext = { name: file.name, text: extractedText };
+      renderCurrentPage();
+      showToast(`Dokumen "${file.name}" siap dibaca AI.`, 'success');
+    } catch (err) {
+      showToast('Gagal membaca file: ' + err.message, 'error');
+    }
+  };
+
+  window.removeChatAttachment = () => {
+    appState.attachedFileContext = null;
+    renderCurrentPage();
+  };
+
+  // -------------------------------------------------------------------------
+  // MODUL 3: TASK MANAGER
+  // -------------------------------------------------------------------------
+  function renderTasksPage() {
+    return `
+      <div class="max-w-5xl mx-auto space-y-6 fade-in">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-bold">Task Manager</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Kelola daftar pekerjaan, prioritas, dan deadline secara terpusat.</p>
+          </div>
+          <button onclick="document.getElementById('modal-add-task').classList.remove('hidden')" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-2 self-start">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>Tambah Tugas</span>
+          </button>
+        </div>
+
+        <!-- Daftar Tugas -->
+        <div class="bg-white dark:bg-[#131C31] border border-slate-200/80 dark:border-slate-800 rounded-2xl overflow-hidden">
+          ${appState.tasks.length === 0 ? `
+            <div class="p-10 text-center text-slate-400 text-xs">
+              Belum ada tugas tersimpan. Tambahkan secara manual atau perintahkan AI lewat chat/WhatsApp.
+            </div>
+          ` : `
+            <div class="divide-y divide-slate-100 dark:divide-slate-800">
+              ${appState.tasks.map(t => `
+                <div class="p-4 flex items-center justify-between gap-4 hover:bg-slate-50/60 dark:hover:bg-slate-800/30 transition">
+                  <div class="flex items-start gap-3 min-w-0">
+                    <button onclick="toggleTaskStatus('${t.id}')" class="mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition ${
+                      t.status === 'completed' ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-300 dark:border-slate-600 hover:border-indigo-500'
+                    }">
+                      ${t.status === 'completed' ? '<i data-lucide="check" class="w-3.5 h-3.5"></i>' : ''}
+                    </button>
+                    <div class="min-w-0">
+                      <p class="text-sm font-semibold ${t.status === 'completed' ? 'line-through text-slate-400' : ''}">${escapeHtml(t.title)}</p>
+                      ${t.description ? `<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(t.description)}</p>` : ''}
+                      <div class="flex flex-wrap items-center gap-2 mt-2 text-[11px] text-slate-400">
+                        <span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium">${escapeHtml(t.category)}</span>
+                        <span>Deadline: ${formatDateTime(t.deadline)}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <span class="px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase ${
+                      t.priority === 'high' ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400' : t.priority === 'medium' ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400' : 'bg-slate-500/15 text-slate-600 dark:text-slate-400'
+                    }">${t.priority}</span>
+                    <button onclick="deleteTaskItem('${t.id}')" class="p-2 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition">
+                      <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          `}
+        </div>
+
+        <!-- Modal Tambah Tugas -->
+        <div id="modal-add-task" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <form onsubmit="handleAddTask(event)" class="w-full max-w-md bg-white dark:bg-[#131C31] border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4 shadow-xl">
+            <div class="flex items-center justify-between">
+              <h3 class="font-bold text-base">Tugas Baru</h3>
+              <button type="button" onclick="document.getElementById('modal-add-task').classList.add('hidden')" class="p-1 text-slate-400"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <div>
+              <label class="block text-xs font-medium mb-1">Judul Tugas</label>
+              <input type="text" id="new-task-title" required placeholder="Contoh: Laporan Praktikum" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium mb-1">Deskripsi (Opsional)</label>
+              <textarea id="new-task-desc" rows="2" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs"></textarea>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium mb-1">Kategori</label>
+                <input type="text" id="new-task-cat" value="Umum" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium mb-1">Prioritas</label>
+                <select id="new-task-prio" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs">
+                  <option value="low">Low</option>
+                  <option value="medium" selected>Medium</option>
+                  <option value="high">High</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-medium mb-1">Deadline & Waktu Pengingat WA</label>
+              <input type="datetime-local" id="new-task-deadline" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs" />
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 text-white font-semibold text-xs">Simpan Tugas</button>
+          </form>
+        </div>
+      </div>
+    `;
+  }
+
+  window.handleAddTask = async (e) => {
+    e.preventDefault();
+    const title = document.getElementById('new-task-title').value.trim();
+    const description = document.getElementById('new-task-desc').value.trim();
+    const category = document.getElementById('new-task-cat').value.trim() || 'Umum';
+    const priority = document.getElementById('new-task-prio').value;
+    const deadlineRaw = document.getElementById('new-task-deadline').value;
+    const deadline = deadlineRaw ? new Date(deadlineRaw).toISOString() : null;
+
+    const task = await dbInsert('tasks', {
+      user_id: appState.currentUser.id,
+      title, description, category, priority, status: 'pending', deadline
+    });
+
+    if (deadline) {
+      await dbInsert('reminders', {
+        user_id: appState.currentUser.id,
+        task_id: task.id,
+        title: `Deadline: ${title}`,
+        remind_at: deadline,
+        repeat_type: 'none',
+        is_sent: false
+      });
+    }
+
+    renderCurrentPage();
+    showToast('Tugas berhasil ditambahkan!', 'success');
+  };
+
+  window.toggleTaskStatus = async (id) => {
+    const task = appState.tasks.find(t => t.id === id);
+    if (!task) return;
+    const nextStatus = task.status === 'completed' ? 'pending' : 'completed';
+    await dbUpdate('tasks', id, { status: nextStatus });
+    renderCurrentPage();
+  };
+
+  window.deleteTaskItem = async (id) => {
+    await dbDelete('tasks', id);
+    renderCurrentPage();
+    showToast('Tugas dihapus.', 'info');
+  };
+
+  // -------------------------------------------------------------------------
+  // MODUL 4: CALENDAR
+  // -------------------------------------------------------------------------
+  function renderCalendarPage() {
+    const d = appState.calendarDate;
+    const year = d.getFullYear();
+    const month = d.getMonth();
+    const monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    const firstDay = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+    let cells = '';
+    for (let i = 0; i < firstDay; i++) {
+      cells += `<div class="h-24 bg-slate-50/40 dark:bg-slate-900/20 border-b border-r border-slate-100 dark:border-slate-800/60"></div>`;
+    }
+    for (let day = 1; day <= daysInMonth; day++) {
+      const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      const dayTasks = appState.tasks.filter(t => t.deadline && t.deadline.startsWith(dateStr));
+      const dayRems = appState.reminders.filter(r => r.remind_at && r.remind_at.startsWith(dateStr));
+      const isToday = new Date().toISOString().startsWith(dateStr);
+
+      cells += `
+        <div class="h-24 p-1.5 border-b border-r border-slate-100 dark:border-slate-800/60 overflow-y-auto ${isToday ? 'bg-indigo-50/40 dark:bg-indigo-950/20' : ''}">
+          <span class="inline-flex w-6 h-6 items-center justify-center rounded-full text-xs font-semibold ${isToday ? 'bg-indigo-600 text-white' : 'text-slate-600 dark:text-slate-400'}">${day}</span>
+          <div class="mt-1 space-y-1">
+            ${dayTasks.map(t => `<div class="px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-[10px] truncate font-medium">📌 ${escapeHtml(t.title)}</div>`).join('')}
+            ${dayRems.map(r => `<div class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] truncate font-medium">⏰ ${escapeHtml(r.title)}</div>`).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="max-w-5xl mx-auto space-y-4 fade-in">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-xl font-bold">Kalender Jadwal & Deadline</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Sinkronisasi otomatis dengan tugas dan pengingat WhatsApp.</p>
+          </div>
+          <div class="flex items-center gap-2 bg-white dark:bg-[#131C31] border border-slate-200 dark:border-slate-800 rounded-xl p-1">
+            <button onclick="changeCalMonth(-1)" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+            <span class="text-xs font-bold px-2">${monthNames[month]} ${year}</span>
+            <button onclick="changeCalMonth(1)" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+          </div>
+        </div>
+
+        <div class="bg-white dark:bg-[#131C31] border border-slate-200/80 dark:border-slate-800 rounded-2xl overflow-hidden">
+          <div class="grid grid-cols-7 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-slate-800 text-center py-2 text-[11px] font-bold text-slate-500">
+            <div>Min</div><div>Sen</div><div>Sel</div><div>Rab</div><div>Kam</div><div>Jum</div><div>Sab</div>
+          </div>
+          <div class="grid grid-cols-7 border-l border-t border-slate-100 dark:border-slate-800/60">
+            ${cells}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  window.changeCalMonth = (delta) => {
+    appState.calendarDate.setMonth(appState.calendarDate.getMonth() + delta);
+    renderCurrentPage();
+  };
+
+  // -------------------------------------------------------------------------
+  // MODUL 5: SMART REMINDER
+  // -------------------------------------------------------------------------
+  function renderRemindersPage() {
+    return `
+      <div class="max-w-5xl mx-auto space-y-6 fade-in">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-bold">Smart Reminder & WhatsApp Alert</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Jadwal pengingat otomatis yang dikirim ke WhatsApp Anda tepat waktu.</p>
+          </div>
+          <button onclick="document.getElementById('modal-add-rem').classList.remove('hidden')" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-2 self-start">
+            <i data-lucide="bell-plus" class="w-4 h-4"></i>
+            <span>Buat Pengingat</span>
+          </button>
+        </div>
+
+        <div class="bg-white dark:bg-[#131C31] border border-slate-200/80 dark:border-slate-800 rounded-2xl overflow-hidden">
+          ${appState.reminders.length === 0 ? `
+            <div class="p-10 text-center text-slate-400 text-xs">Belum ada jadwal pengingat.</div>
+          ` : `
+            <div class="divide-y divide-slate-100 dark:divide-slate-800">
+              ${appState.reminders.map(r => `
+                <div class="p-4 flex items-center justify-between gap-4">
+                  <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl ${r.is_sent ? 'bg-slate-100 dark:bg-slate-800 text-slate-400' : 'bg-indigo-600/15 text-indigo-600 dark:text-indigo-400'} flex items-center justify-center shrink-0">
+                      <i data-lucide="bell" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                      <p class="text-sm font-semibold">${escapeHtml(r.title)}</p>
+                      <p class="text-xs text-slate-400">Waktu: ${formatDateTime(r.remind_at)} • Pengulangan: <span class="uppercase">${r.repeat_type}</span></p>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <span class="px-2.5 py-1 rounded-lg text-[10px] font-bold ${r.is_sent ? 'bg-emerald-500/15 text-emerald-600' : 'bg-amber-500/15 text-amber-600'}">
+                      ${r.is_sent ? 'TERKIRIM' : 'MENUNGGU'}
+                    </span>
+                    <button onclick="deleteReminderItem('${r.id}')" class="p-2 text-slate-400 hover:text-rose-500"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          `}
+        </div>
+
+        <!-- Modal Tambah Reminder -->
+        <div id="modal-add-rem" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <form onsubmit="handleAddReminder(event)" class="w-full max-w-md bg-white dark:bg-[#131C31] border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4 shadow-xl">
+            <div class="flex items-center justify-between">
+              <h3 class="font-bold text-base">Jadwal Pengingat Baru</h3>
+              <button type="button" onclick="document.getElementById('modal-add-rem').classList.add('hidden')" class="p-1 text-slate-400"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <div>
+              <label class="block text-xs font-medium mb-1">Pesan Pengingat</label>
+              <input type="text" id="new-rem-title" required placeholder="Contoh: Bayar Tagihan Internet" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium mb-1">Waktu Pengiriman WhatsApp</label>
+              <input type="datetime-local" id="new-rem-time" required class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium mb-1">Pengulangan</label>
+              <select id="new-rem-repeat" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs">
+                <option value="none">Sekali Saja</option>
+                <option value="daily">Setiap Hari</option>
+                <option value="weekly">Setiap Minggu</option>
+                <option value="monthly">Setiap Bulan</option>
+              </select>
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 text-white font-semibold text-xs">Simpan Pengingat</button>
+          </form>
+        </div>
+      </div>
+    `;
+  }
+
+  window.handleAddReminder = async (e) => {
+    e.preventDefault();
+    const title = document.getElementById('new-rem-title').value.trim();
+    const remind_at = new Date(document.getElementById('new-rem-time').value).toISOString();
+    const repeat_type = document.getElementById('new-rem-repeat').value;
+
+    await dbInsert('reminders', {
+      user_id: appState.currentUser.id,
+      title, remind_at, repeat_type, is_sent: false
+    });
+    renderCurrentPage();
+    showToast('Pengingat otomatis dijadwalkan!', 'success');
+  };
+
+  window.deleteReminderItem = async (id) => {
+    await dbDelete('reminders', id);
+    renderCurrentPage();
+    showToast('Pengingat dihapus.', 'info');
+  };
+
+  // -------------------------------------------------------------------------
+  // MODUL 6: AI MEMORY SYSTEM
+  // -------------------------------------------------------------------------
+  function renderMemoryPage() {
+    return `
+      <div class="max-w-5xl mx-auto space-y-6 fade-in">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-bold">AI Long-Term Memory</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Informasi penting dan preferensi yang selalu diingat AI di setiap percakapan.</p>
+          </div>
+          <button onclick="document.getElementById('modal-add-mem').classList.remove('hidden')" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-2 self-start">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>Tambah Memori</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          ${appState.memories.length === 0 ? `
+            <div class="md:col-span-2 bg-white dark:bg-[#131C31] border border-slate-200/80 dark:border-slate-800 rounded-2xl p-10 text-center text-slate-400 text-xs">
+              Belum ada memori tersimpan. Anda bisa berkata di chat: <em>"Ingat bahwa saya sedang mengerjakan skripsi tentang AI"</em>.
+            </div>
+          ` : appState.memories.map(m => `
+            <div class="bg-white dark:bg-[#131C31] border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 flex flex-col justify-between gap-3">
+              <div>
+                <div class="flex items-center justify-between mb-2">
+                  <span class="px-2.5 py-0.5 rounded-md bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 text-[10px] font-bold uppercase">${escapeHtml(m.category)}</span>
+                  <button onclick="deleteMemoryItem('${m.id}')" class="text-slate-400 hover:text-rose-500 p-1"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                </div>
+                <p class="text-xs leading-relaxed">${escapeHtml(m.content)}</p>
+              </div>
+              <p class="text-[10px] text-slate-400">Disimpan: ${formatDateTime(m.created_at)}</p>
+            </div>
+          `).join('')}
+        </div>
+
+        <!-- Modal Tambah Memori -->
+        <div id="modal-add-mem" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <form onsubmit="handleAddMemory(event)" class="w-full max-w-md bg-white dark:bg-[#131C31] border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4 shadow-xl">
+            <div class="flex items-center justify-between">
+              <h3 class="font-bold text-base">Tambah Memori AI</h3>
+              <button type="button" onclick="document.getElementById('modal-add-mem').classList.add('hidden')" class="p-1 text-slate-400"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <div>
+              <label class="block text-xs font-medium mb-1">Kategori</label>
+              <select id="new-mem-cat" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs">
+                <option value="preference">Preferensi Jawaban</option>
+                <option value="project">Proyek Aktif</option>
+                <option value="personal">Profil & Panggilan</option>
+                <option value="fact">Fakta Penting</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium mb-1">Isi Memori</label>
+              <textarea id="new-mem-content" required rows="3" placeholder="Contoh: Panggil saya Kak Andi, gunakan gaya bahasa profesional." class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs"></textarea>
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 text-white font-semibold text-xs">Simpan ke Memori AI</button>
+          </form>
+        </div>
+      </div>
+    `;
+  }
+
+  window.handleAddMemory = async (e) => {
+    e.preventDefault();
+    const category = document.getElementById('new-mem-cat').value;
+    const content = document.getElementById('new-mem-content').value.trim();
+    await dbInsert('ai_memories', { user_id: appState.currentUser.id, category, content });
+    renderCurrentPage();
+    showToast('Memori baru disimpan!', 'success');
+  };
+
+  window.deleteMemoryItem = async (id) => {
+    await dbDelete('ai_memories', id);
+    renderCurrentPage();
+    showToast('Memori dihapus.', 'info');
+  };
+
+  // -------------------------------------------------------------------------
+  // MODUL 7: FILE MANAGER & AI DOCUMENT ASSISTANT
+  // -------------------------------------------------------------------------
+  async function extractTextFromFile(file) {
+    if (file.type === 'application/pdf' && window.pdfjsLib) {
+      const arrayBuffer = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      let fullText = '';
+      const maxPages = Math.min(pdf.numPages, 15);
+      for (let i = 1; i <= maxPages; i++) {
+        const page = await pdf.getPage(i);
+        const content = await page.getTextContent();
+        fullText += content.items.map(item => item.str).join(' ') + '\n';
+      }
+      return fullText.trim() || 'Dokumen PDF berhasil diunggah (teks kosong/scan gambar).';
+    } else {
+      return await file.text();
+    }
+  }
+
+  function renderFilesPage() {
+    return `
+      <div class="max-w-5xl mx-auto space-y-6 fade-in">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-bold">File Manager & Document Assistant</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Unggah dokumen (PDF, TXT, CSV, MD) untuk diekstrak dan dianalisis oleh AI.</p>
+          </div>
+          <label class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-2 self-start cursor-pointer transition">
+            <i data-lucide="upload-cloud" class="w-4 h-4"></i>
+            <span>Upload Dokumen</span>
+            <input type="file" accept=".pdf,.txt,.md,.csv,.json" onchange="handleUploadDocument(event)" class="hidden" />
+          </label>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          ${appState.files.length === 0 ? `
+            <div class="md:col-span-2 bg-white dark:bg-[#131C31] border border-slate-200/80 dark:border-slate-800 rounded-2xl p-10 text-center text-slate-400 text-xs">
+              Belum ada dokumen yang diunggah. Klik "Upload Dokumen" untuk mulai menganalisis materi.
+            </div>
+          ` : appState.files.map(f => `
+            <div class="bg-white dark:bg-[#131C31] border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 space-y-3">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <div class="w-9 h-9 rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                    <i data-lucide="file-text" class="w-4 h-4"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <p class="text-xs font-bold truncate">${escapeHtml(f.file_name)}</p>
+                    <p class="text-[10px] text-slate-400">${formatDateTime(f.created_at)}</p>
+                  </div>
+                </div>
+                <button onclick="deleteFileItem('${f.id}')" class="p-1.5 text-slate-400 hover:text-rose-500"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+              </div>
+              <p class="text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/50 p-3 rounded-xl line-clamp-3">
+                ${escapeHtml(f.ai_summary || f.extracted_text || 'Siap dianalisis')}
+              </p>
+              <button onclick="askAiAboutFile('${f.id}')" class="w-full py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 text-xs font-semibold hover:bg-indigo-100 transition">
+                Tanya & Rangkum dengan AI
+              </button>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  window.handleUploadDocument = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    showToast('Memproses dan mengekstrak teks dokumen...', 'info');
+
+    try {
+      const extractedText = await extractTextFromFile(file);
+      let fileUrl = '#';
+
+      // Upload ke Supabase Storage jika mode produksi
+      if (!IS_PREVIEW && supabase) {
+        const filePath = `${appState.currentUser.id}/${Date.now()}_${file.name}`;
+        const { error: upErr } = await supabase.storage.from('assistant-files').upload(filePath, file);
+        if (!upErr) {
+          const { data: pubData } = supabase.storage.from('assistant-files').getPublicUrl(filePath);
+          fileUrl = pubData.publicUrl;
+        }
+      }
+
+      await dbInsert('ai_files', {
+        user_id: appState.currentUser.id,
+        file_name: file.name,
+        file_type: file.type || 'document',
+        file_url: fileUrl,
+        extracted_text: extractedText.slice(0, 15000),
+        ai_summary: extractedText.slice(0, 220) + '...'
+      });
+
+      renderCurrentPage();
+      showToast('Dokumen berhasil disimpan!', 'success');
+    } catch (err) {
+      showToast('Gagal mengunggah dokumen: ' + err.message, 'error');
+    }
+  };
+
+  window.askAiAboutFile = (fileId) => {
+    const file = appState.files.find(f => f.id === fileId);
+    if (!file) return;
+    appState.attachedFileContext = { name: file.file_name, text: file.extracted_text };
+    navigateTo('chat');
+    showToast(`Dokumen "${file.file_name}" dilampirkan ke chat.`, 'info');
+  };
+
+  window.deleteFileItem = async (id) => {
+    await dbDelete('ai_files', id);
+    renderCurrentPage();
+    showToast('Dokumen dihapus.', 'info');
+  };
+
+  // -------------------------------------------------------------------------
+  // MODUL 8: WHATSAPP MANAGEMENT
+  // -------------------------------------------------------------------------
+  function renderWhatsappPage() {
+    const s = appState.settings;
+    const isConnected = Boolean(s.wa_phone_number_id && s.wa_access_token);
+
+    return `
+      <div class="max-w-4xl mx-auto space-y-6 fade-in">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-xl font-bold">WhatsApp Business Cloud Integration</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Hubungkan AI Assistant Anda langsung ke nomor WhatsApp melalui Meta Cloud API.</p>
+          </div>
+          <span class="px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-2 ${isConnected ? 'bg-emerald-500/15 text-emerald-600' : 'bg-amber-500/15 text-amber-600'}">
+            <span class="w-2 h-2 rounded-full ${isConnected ? 'bg-emerald-500' : 'bg-amber-500'}"></span>
+            ${isConnected ? 'Terkonfigurasi' : 'Menunggu Konfigurasi'}
+          </span>
+        </div>
+
+        <form onsubmit="handleSaveWhatsappSettings(event)" class="bg-white dark:bg-[#131C31] border border-slate-200/80 dark:border-slate-800 rounded-2xl p-6 space-y-4">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold mb-1.5">Phone Number ID (Meta Developer)</label>
+              <input type="text" id="wa-phone-id" value="${escapeHtml(s.wa_phone_number_id)}" placeholder="Contoh: 109283746519283" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1.5">Nomor WhatsApp Pengguna (Format 628...)</label>
+              <input type="text" id="wa-user-number" value="${escapeHtml(appState.currentUser.whatsapp_number || '')}" placeholder="6281234567890" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold mb-1.5">Permanent Access Token (WhatsApp Cloud API)</label>
+            <input type="password" id="wa-token" value="${escapeHtml(s.wa_access_token)}" placeholder="EAABsbCS1iHgBA..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono" />
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <div>
+              <label class="block text-xs font-semibold mb-1.5">Callback Webhook URL (Tempel di Meta)</label>
+              <input type="text" readonly value="${escapeHtml(s.wa_webhook_url)}" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-mono text-slate-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1.5">Verify Token</label>
+              <input type="text" id="wa-verify" value="${escapeHtml(s.wa_verify_token)}" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono" />
+            </div>
+          </div>
+
+          <div class="pt-2 flex justify-end">
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs transition">
+              Simpan Konfigurasi WhatsApp
+            </button>
+          </div>
+        </form>
+      </div>
+    `;
+  }
+
+  window.handleSaveWhatsappSettings = async (e) => {
+    e.preventDefault();
+    appState.settings.wa_phone_number_id = document.getElementById('wa-phone-id').value.trim();
+    appState.settings.wa_access_token = document.getElementById('wa-token').value.trim();
+    appState.settings.wa_verify_token = document.getElementById('wa-verify').value.trim();
+    appState.currentUser.whatsapp_number = document.getElementById('wa-user-number').value.trim();
+
+    await persistSettingsToSupabase();
+    renderCurrentPage();
+    showToast('Konfigurasi WhatsApp berhasil disimpan!', 'success');
+  };
+
+  // -------------------------------------------------------------------------
+  // MODUL 9: AI SETTINGS
+  // -------------------------------------------------------------------------
+  function renderAiSettingsPage() {
+    const s = appState.settings;
+    return `
+      <div class="max-w-4xl mx-auto space-y-6 fade-in">
+        <div>
+          <h2 class="text-xl font-bold">AI Engine & Intelligence Settings</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Atur model kecerdasan buatan, API Key, pencarian internet, dan kepribadian asisten.</p>
+        </div>
+
+        <form onsubmit="handleSaveAiSettings(event)" class="bg-white dark:bg-[#131C31] border border-slate-200/80 dark:border-slate-800 rounded-2xl p-6 space-y-4">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold mb-1.5">OpenAI API Key</label>
+              <input type="password" id="ai-openai-key" value="${escapeHtml(s.openai_api_key)}" placeholder="sk-proj-..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1.5">Model AI Utama</label>
+              <select id="ai-model-select" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs">
+                <option value="gpt-4o-mini" ${s.ai_model === 'gpt-4o-mini' ? 'selected' : ''}>GPT-4o Mini (Cepat & Hemat)</option>
+                <option value="gpt-4o" ${s.ai_model === 'gpt-4o' ? 'selected' : ''}>GPT-4o (Penalaran Tinggi)</option>
+                <option value="o3-mini" ${s.ai_model === 'o3-mini' ? 'selected' : ''}>o3-mini (Analisis Mendalam)</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold mb-1.5">Internet Search API Key (Tavily Search API - Opsional)</label>
+            <input type="password" id="ai-search-key" value="${escapeHtml(s.search_api_key)}" placeholder="tvly-..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono" />
+            <p class="text-[11px] text-slate-400 mt-1">Digunakan AI untuk mencari berita terbaru & referensi jurnal di internet secara real-time.</p>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold mb-1.5">System Prompt / Karakter Asisten</label>
+            <textarea id="ai-sys-prompt" rows="4" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs leading-relaxed">${escapeHtml(s.system_prompt)}</textarea>
+          </div>
+
+          <div class="pt-2 flex justify-end">
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs transition">
+              Simpan Pengaturan AI
+            </button>
+          </div>
+        </form>
+      </div>
+    `;
+  }
+
+  window.handleSaveAiSettings = async (e) => {
+    e.preventDefault();
+    appState.settings.openai_api_key = document.getElementById('ai-openai-key').value.trim();
+    appState.settings.ai_model = document.getElementById('ai-model-select').value;
+    appState.settings.search_api_key = document.getElementById('ai-search-key').value.trim();
+    appState.settings.system_prompt = document.getElementById('ai-sys-prompt').value.trim();
+
+    await persistSettingsToSupabase();
+    showToast('Pengaturan AI berhasil diperbarui!', 'success');
+  };
+
+  async function persistSettingsToSupabase() {
+    if (IS_PREVIEW || !supabase) return;
+    const uid = appState.currentUser.id;
+    const payload = {
+      user_id: uid,
+      openai_api_key: appState.settings.openai_api_key,
+      ai_model: appState.settings.ai_model,
+      system_prompt: appState.settings.system_prompt,
+      search_api_key: appState.settings.search_api_key,
+      wa_phone_number_id: appState.settings.wa_phone_number_id,
+      wa_access_token: appState.settings.wa_access_token,
+      wa_verify_token: appState.settings.wa_verify_token,
+      updated_at: new Date().toISOString()
+    };
+    await supabase.from('ai_settings').upsert(payload, { onConflict: 'user_id' });
+  }
+
+  // -------------------------------------------------------------------------
+  // MODUL 10: GENERAL SETTINGS & MANAJEMEN USER (HYBRID AUTH)
+  // -------------------------------------------------------------------------
+  function renderGeneralSettingsPage() {
+    const u = appState.currentUser;
+    const isAdmin = u.role === 'admin';
+
+    return `
+      <div class="max-w-4xl mx-auto space-y-6 fade-in">
+        <div>
+          <h2 class="text-xl font-bold">General Settings & Akun</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Pengaturan profil, zona waktu, tampilan, dan manajemen akses pengguna.</p>
+        </div>
+
+        <!-- Profil & Preferensi -->
+        <div class="bg-white dark:bg-[#131C31] border border-slate-200/80 dark:border-slate-800 rounded-2xl p-6 space-y-4">
+          <h3 class="font-bold text-sm">Profil Pengguna</h3>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+            <div>
+              <label class="block text-slate-400 mb-1">Nama Tampilan</label>
+              <input type="text" value="${escapeHtml(u.name)}" readonly class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold" />
+            </div>
+            <div>
+              <label class="block text-slate-400 mb-1">Role Akses</label>
+              <input type="text" value="${u.role.toUpperCase()}" readonly class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold" />
+            </div>
+            <div>
+              <label class="block text-slate-400 mb-1">Zona Waktu</label>
+              <select onchange="appState.currentUser.timezone = this.value; showToast('Zona waktu diperbarui', 'info')" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                <option value="Asia/Jakarta" ${u.timezone === 'Asia/Jakarta' ? 'selected' : ''}>WIB (Asia/Jakarta)</option>
+                <option value="Asia/Makassar" ${u.timezone === 'Asia/Makassar' ? 'selected' : ''}>WITA (Asia/Makassar)</option>
+                <option value="Asia/Jayapura" ${u.timezone === 'Asia/Jayapura' ? 'selected' : ''}>WIT (Asia/Jayapura)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Manajemen User Database (Khusus Admin untuk menambah akun login tabel app_users) -->
+        ${isAdmin ? `
+          <div class="bg-white dark:bg-[#131C31] border border-slate-200/80 dark:border-slate-800 rounded-2xl p-6 space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="font-bold text-sm">Manajemen User / Anggota (Tabel Database)</h3>
+                <p class="text-[11px] text-slate-400">Buat akun pengguna tambahan yang dapat login menggunakan Username & Password.</p>
+              </div>
+              <button onclick="document.getElementById('modal-add-user').classList.remove('hidden')" class="px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold">
+                + Tambah User
+              </button>
+            </div>
+
+            <div class="divide-y divide-slate-100 dark:divide-slate-800">
+              ${appState.appUsers.length === 0 ? '<p class="text-xs text-slate-400 py-4 text-center">Belum ada user tambahan.</p>' : appState.appUsers.map(usr => `
+                <div class="py-3 flex items-center justify-between text-xs">
+                  <div>
+                    <p class="font-bold">${escapeHtml(usr.full_name)} <span class="font-mono text-slate-400">(@${escapeHtml(usr.username)})</span></p>
+                    <p class="text-[11px] text-slate-400">WA: ${escapeHtml(usr.whatsapp_number || '-')}</p>
+                  </div>
+                  <button onclick="deleteAppUser('${usr.id}')" class="p-1.5 text-slate-400 hover:text-rose-500"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Modal Tambah User -->
+          <div id="modal-add-user" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+            <form onsubmit="handleCreateAppUser(event)" class="w-full max-w-md bg-white dark:bg-[#131C31] border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4 shadow-xl">
+              <div class="flex items-center justify-between">
+                <h3 class="font-bold text-base">Tambah User Baru</h3>
+                <button type="button" onclick="document.getElementById('modal-add-user').classList.add('hidden')" class="p-1 text-slate-400"><i data-lucide="x" class="w-4 h-4"></i></button>
+              </div>
+              <div>
+                <label class="block text-xs font-medium mb-1">Nama Lengkap</label>
+                <input type="text" id="new-usr-fullname" required class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium mb-1">Username Login</label>
+                <input type="text" id="new-usr-username" required class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium mb-1">Password Login</label>
+                <input type="text" id="new-usr-pass" required class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium mb-1">Nomor WhatsApp (628...)</label>
+                <input type="text" id="new-usr-wa" placeholder="6281234567890" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs" />
+              </div>
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 text-white font-semibold text-xs">Simpan User</button>
+            </form>
+          </div>
+        ` : ''}
+      </div>
+    `;
+  }
+
+  window.handleCreateAppUser = async (e) => {
+    e.preventDefault();
+    const full_name = document.getElementById('new-usr-fullname').value.trim();
+    const username = document.getElementById('new-usr-username').value.trim();
+    const password_hash = document.getElementById('new-usr-pass').value;
+    const whatsapp_number = document.getElementById('new-usr-wa').value.trim();
+
+    await dbInsert('app_users', { full_name, username, password_hash, whatsapp_number, role: 'user', timezone: 'Asia/Jakarta' });
+    renderCurrentPage();
+    showToast('User baru berhasil dibuat!', 'success');
+  };
+
+  window.deleteAppUser = async (id) => {
+    await dbDelete('app_users', id);
+    renderCurrentPage();
+    showToast('User dihapus.', 'info');
+  };
+
+  // =========================================================================
+  // 8. BOOTSTRAP & SESSION CHECK SAAT HALAMAN DIMUAT
+  // =========================================================================
+  async function bootstrapApp() {
+    initTheme();
+    lucide.createIcons();
+
+    if (IS_PREVIEW) {
+      document.getElementById('preview-banner').classList.remove('hidden');
+      document.getElementById('preview-quick-login').classList.remove('hidden');
+    } else {
+      // Pastikan elemen preview 100% tersembunyi di mode produksi
+      document.getElementById('preview-banner').remove();
+      document.getElementById('preview-quick-login').remove();
+
+      // Cek sesi aktif Supabase Auth (Admin) atau localStorage (User)
+      if (supabase) {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session?.user) {
+          appState.currentUser = {
+            id: session.user.id,
+            name: session.user.email.split('@')[0],
+            email_or_username: session.user.email,
+            role: 'admin',
+            whatsapp_number: '',
+            timezone: 'Asia/Jakarta'
+          };
+          await loadProductionData();
+          enterDashboard();
+          return;
+        }
+      }
+
+      const savedUser = localStorage.getItem('nexus_user_session');
+      if (savedUser) {
+        appState.currentUser = JSON.parse(savedUser);
+        await loadProductionData();
+        enterDashboard();
+      }
+    }
+  }
+
+  bootstrapApp();
+</script>
+</body>
+</html>
